@@ -6,8 +6,11 @@ use App\Contract\UserRepositoryInterface;
 
 class UserRepository extends BaseRepository implements UserRepositoryInterface
 {
+    protected string $table = 'users';
+
     public function findByEmail(string $email): ?array
     {
-        return $this->fetchOne('SELECT * FROM users WHERE email = ?',[$email]);
+        return $this->fetchOne('SELECT * FROM users WHERE email = ?', [$email]);
     }
+
 }

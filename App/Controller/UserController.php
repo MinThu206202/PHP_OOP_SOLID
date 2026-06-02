@@ -3,35 +3,42 @@
 namespace App\Controller;
 
 use App\Service\UserService;
+use App\Validation\Validator;
+use App\Request\LoginRequest;
+use App\Request\RegisterUserRequest;
+use App\DTO\UserDTO;
 
 class UserController
 {
     private UserService $service;
+    private Validator $validator;
 
-    public function __construct(UserService $service)
+    public function __construct(UserService $service, Validator $validator)
     {
         $this->service = $service;
+        $this->validator = $validator;
     }
 
-    public function showLogin(?string $error = null)
+    public function showLogin()
     {
         require BASE_PATH . '/view/auth/login.php';
     }
 
-    public function showRegister(?string $error = null)
+    public function showRegister()
     {
         require BASE_PATH . '/view/auth/register.php';
     }
 
     public function login()
     {
-        $result = $this->service->login($_POST['email'] ?? '', $_POST['password'] ?? '');
+        $data = [
+            'email' => $_POST['email'] ?? '',
+            'password' => $_POST['password'] ?? '',
+        ];
 
-        if (isset($result['error'])) {
-            $error = $result['error'];
-            require BASE_PATH . '/view/auth/login.php';
-            return;
-        }
+        $this->validator->validate($data, LoginRequest::rules());
+
+        $this->service->login($data['email'], $data['password']);
 
         header('Location: ' . BASE_URL . '/Public/index.php?page=catalog');
         exit;
@@ -39,17 +46,21 @@ class UserController
 
     public function register()
     {
-        $result = $this->service->register(
-            $_POST['name'] ?? '',
-            $_POST['email'] ?? '',
-            $_POST['password'] ?? ''
+        $data = [
+            'name' => $_POST['name'] ?? '',
+            'email' => $_POST['email'] ?? '',
+            'password' => $_POST['password'] ?? '',
+        ];
+
+        $this->validator->validate($data, RegisterUserRequest::rules());
+
+        $dto = new UserDTO(
+            $data['name'],
+            $data['email'],
+            $data['password']
         );
 
-        if (isset($result['error'])) {
-            $error = $result['error'];
-            require BASE_PATH . '/view/auth/register.php';
-            return;
-        }
+        $this->service->register($dto);
 
         header('Location: ' . BASE_URL . '/Public/index.php?page=login');
         exit;
@@ -58,6 +69,7 @@ class UserController
     public function logout()
     {
         $this->service->logout();
+
         header('Location: ' . BASE_URL . '/Public/index.php?page=login');
         exit;
     }

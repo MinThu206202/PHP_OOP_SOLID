@@ -6,7 +6,7 @@ if (!defined('BASE_PATH')) {
 
 // browser path (for css, js, images)
 if (!defined('BASE_URL')) {
-    define('BASE_URL', '/MVC-MediaLibrary');
+    define('BASE_URL', '/MediaLibrary');
 }
 class Database
 {

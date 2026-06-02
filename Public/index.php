@@ -1,68 +1,154 @@
 <?php
+
+/*
+|--------------------------------------------------------------------------
+| ERROR REPORTING (DEV ONLY)
+|--------------------------------------------------------------------------
+*/
+
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
+
+/*
+|--------------------------------------------------------------------------
+| SESSION START
+|--------------------------------------------------------------------------
+*/
+
 session_start();
 
-use App\Inc\Auth;
+/*
+|--------------------------------------------------------------------------
+| BASE PATH
+|--------------------------------------------------------------------------
+*/
 
-use App\Controller\ApiCatalogController;
-use App\Controller\ApiDetailsController;
-use App\Controller\ApiUserController;
-use App\Controller\CatalogController;
-use App\Controller\DetailsController;
-use App\Controller\SuggestController;
-use App\Repository\UserRepository;
-use App\Service\UserService;
-use App\Controller\UserController;
+define('BASE_PATH', dirname(__DIR__));
 
-use App\Repository\CatalogRepository;
-use App\Repository\FormatRepository;
+/*
+|--------------------------------------------------------------------------
+| AUTOLOAD
+|--------------------------------------------------------------------------
+*/
 
-use App\Service\CatalogService;
-use App\Service\FormatService;
-
-define('BASE_PATH', dirname(__DIR__)); //project directory name(path)(untill MVC)
-
-// loading fles
 require_once BASE_PATH . '/vendor/autoload.php';
 require_once BASE_PATH . '/App/Inc/Database.php';
 require_once BASE_PATH . '/App/Inc/CustomPath.php';
 
-//loading environment variables for .env
+/*
+|--------------------------------------------------------------------------
+| LOAD ENV
+|--------------------------------------------------------------------------
+*/
+
 use Dotenv\Dotenv;
-$dotenv = Dotenv::createImmutable(dirname(__DIR__));
+
+$dotenv = Dotenv::createImmutable(BASE_PATH);
 $dotenv->load();
 
-/*BUILD SHARED OBJECTS*/
+/*
+|--------------------------------------------------------------------------
+| GLOBAL ERROR HANDLER
+|--------------------------------------------------------------------------
+*/
+
+use App\Inc\ErrorHandler;
+
+ErrorHandler::register();
+
+/*
+|--------------------------------------------------------------------------
+| CORE SERVICES
+|--------------------------------------------------------------------------
+*/
+
+use App\Inc\Auth;
+use App\Repository\UserRepository;
+use App\Repository\CatalogRepository;
+use App\Repository\FormatRepository;
+use App\Service\UserService;
+use App\Service\CatalogService;
+use App\Service\FormatService;
+use App\Validation\Validator;
+/*
+|--------------------------------------------------------------------------
+| CONTROLLERS
+|--------------------------------------------------------------------------
+*/
+
+use App\Controller\UserController;
+use App\Controller\CatalogController;
+use App\Controller\DetailsController;
+use App\Controller\SuggestController;
+use App\Controller\ApiUserController;
+use App\Controller\ApiCatalogController;
+use App\Controller\ApiDetailsController;
+
+/*
+|--------------------------------------------------------------------------
+| DATABASE
+|--------------------------------------------------------------------------
+*/
 
 $db = Database::getConnection();
 
-/* Repositories */
+/*
+|--------------------------------------------------------------------------
+| REPOSITORIES
+|--------------------------------------------------------------------------
+*/
+
+$userRepo    = new UserRepository($db);
 $catalogRepo = new CatalogRepository($db);
 $formatRepo  = new FormatRepository($db);
 
-/* Services */
+/*
+|--------------------------------------------------------------------------
+| SERVICES
+|--------------------------------------------------------------------------
+*/
+
+$userService    = new UserService($userRepo);
 $catalogService = new CatalogService($catalogRepo);
 $formatService  = new FormatService($formatRepo);
 
-$catalogController = new CatalogController($catalogService);
-$detailsController = new detailsController($catalogService);
+/*
+|--------------------------------------------------------------------------
+| VALIDATOR
+|--------------------------------------------------------------------------
+*/
 
-//Api
+$validator = new Validator();
+
+/*
+|--------------------------------------------------------------------------
+| CONTROLLERS INIT
+|--------------------------------------------------------------------------
+*/
+
+$userController = new UserController($userService, $validator);
+$catalogController = new CatalogController($catalogService);
+$detailsController = new DetailsController($catalogService);
+$suggestController = new SuggestController($formatService);
+
+$apiUserController = new ApiUserController($userService);
 $apiCatalogController = new ApiCatalogController($catalogService);
 $apiDetailsController = new ApiDetailsController($catalogService);
 
-/* USER SYSTEM */
-$userRepo = new UserRepository($db);
-$userService = new UserService($userRepo);
-$userController = new UserController($userService);
-$apiUserController = new ApiUserController($userService);
+/*
+|--------------------------------------------------------------------------
+| ROUTING
+|--------------------------------------------------------------------------
+*/
 
-/*ROUTING */
-//if url has page use it
-//otherwise use home
 $page = $_GET['page'] ?? 'home';
+
+/*
+|--------------------------------------------------------------------------
+| PROTECTED PAGES
+|--------------------------------------------------------------------------
+*/
 
 $protectedPages = [
     'home',
@@ -74,38 +160,25 @@ $protectedPages = [
 if (in_array($page, $protectedPages)) {
     Auth::requireLogin();
 }
-//manual resourcebundle_get_error_code
-//decide which controller/method should run
+
+/*
+|--------------------------------------------------------------------------
+| ROUTE HANDLER
+|--------------------------------------------------------------------------
+*/
 
 switch ($page) {
 
-    case 'details':
-        $detailsController->show();
-        break;
-
-    case 'suggest':
-        $controller = new SuggestController($formatService);
-        $controller->index();
-        break;
-
-    case 'catalog':
-        $catalogController->index();
-        break;
-
-    /* 
-    Api for catalog, details
+    /*
+    |--------------------------------------------------------------------------
+    | WEB PAGES
+    |--------------------------------------------------------------------------
     */
-    case 'api-catalog':
-        $apiCatalogController->index();
+
+    case 'home':
+        $userController->showLogin();
         break;
 
-    case 'api-details':
-        $apiDetailsController->show();
-        break;
-
-    /* 
-    login and register route
-    */
     case 'login':
         $userController->showLogin();
         break;
@@ -126,7 +199,24 @@ switch ($page) {
         $userController->logout();
         break;
 
-    //API Auth Routes
+    case 'catalog':
+        $catalogController->index();
+        break;
+
+    case 'details':
+        $detailsController->show();
+        break;
+
+    case 'suggest':
+        $suggestController->index();
+        break;
+
+        /*
+        |--------------------------------------------------------------------------
+        | API ROUTES
+        |--------------------------------------------------------------------------
+        */
+
     case 'api-login':
         $apiUserController->login();
         break;
@@ -139,8 +229,20 @@ switch ($page) {
         $apiUserController->logout();
         break;
 
-    default:
-        $userController->showLogin();
+    case 'api-catalog':
+        $apiCatalogController->index();
         break;
-}
 
+    case 'api-details':
+        $apiDetailsController->show();
+        break;
+
+        /*
+        |--------------------------------------------------------------------------
+        | DEFAULT (404 HANDLED BY ERROR HANDLER)
+        |--------------------------------------------------------------------------
+        */
+
+    default:
+        throw new \App\Exceptions\NotFoundException("Page not found");
+}

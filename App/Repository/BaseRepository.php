@@ -183,7 +183,7 @@ class BaseRepository implements BaseRepositoryInterface
     }
 
     /* =========================
-     * FILTER BUILDER 
+     * FILTER BUILDER
      * ========================= */
     protected function applyFilters(string $sql, ?string $search, ?string $category): array
     {

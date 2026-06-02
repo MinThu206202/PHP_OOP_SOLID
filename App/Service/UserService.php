@@ -3,6 +3,9 @@
 namespace App\Service;
 
 use App\Contract\UserRepositoryInterface;
+use App\DTO\UserDTO;
+use App\Mapper\UserMapper;
+use App\Exceptions\BusinessException;
 
 class UserService
 {
@@ -13,21 +16,27 @@ class UserService
         $this->userRepo = $userRepo;
     }
 
-    public function register($name, $email, $password)
+    public function register(UserDTO $dto)
     {
-        if ($this->userRepo->findByEmail($email)) {
-            return ['error' => 'Email already exists'];
+        if ($this->userRepo->findByEmail($dto->getEmail())) {
+
+            throw new BusinessException(
+                "Email already exists"
+            );
         }
 
-        $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
+        $hashedPassword = password_hash($dto->getPassword(), PASSWORD_DEFAULT);
+        $user = UserMapper::dtoToModel(new UserDTO(
+            $dto->getName(),
+            $dto->getEmail(),
+            $hashedPassword
+        ));
 
-        $this->userRepo->create([
-            'name' => $name,
-            'email' => $email,
-            'password' => $hashedPassword
-        ]);
+        $this->userRepo->create(
+            UserMapper::modelToArray($user)
+        );
 
-        return ['success' => true];
+        return true;
     }
 
     public function login($email, $password)
@@ -35,16 +44,22 @@ class UserService
         $user = $this->userRepo->findByEmail($email);
 
         if (!$user) {
-            return ['error' => 'User not found'];
+
+            throw new BusinessException(
+                "User not found"
+            );
         }
 
         if (!password_verify($password, $user['password'])) {
-            return ['error' => 'Invalid password'];
+
+            throw new BusinessException(
+                "Invalid password"
+            );
         }
 
         $_SESSION['user'] = $user;
 
-        return ['success' => true];
+        return true;
     }
 
     public function logout()
